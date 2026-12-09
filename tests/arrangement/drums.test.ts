@@ -45,4 +45,44 @@ describe("generateDrumArrangement", () => {
     expect(snareVelocity).toBeLessThanOrEqual(90);
     expect(hihatVelocity).toBeLessThan(Math.min(kickVelocity, snareVelocity));
   });
+
+  test("replaces the last beat of a section's final bar with a crescendoing snare-roll fill", () => {
+    const chords = [chord("C", 0), chord("F", 4)];
+    const sections = [{ label: "A", startBarIndex: 0, barCount: 1 }];
+
+    const notes = generateDrumArrangement(chords, { sections });
+
+    const fillBarSnares = notes
+      .filter((n) => n.pitch === SNARE_PITCH && n.startBeat >= 3 && n.startBeat < 4)
+      .sort((a, b) => a.startBeat - b.startBeat);
+    expect(fillBarSnares.map((n) => n.startBeat)).toEqual([3, 3.25, 3.5, 3.75]);
+    for (let i = 1; i < fillBarSnares.length; i++) {
+      expect(fillBarSnares[i].velocity).toBeGreaterThan(fillBarSnares[i - 1].velocity);
+    }
+    expect(notes.some((n) => n.pitch === CLOSED_HIHAT_PITCH && n.startBeat >= 3 && n.startBeat < 4)).toBe(false);
+
+    const nonFillBarSnares = notes.filter((n) => n.pitch === SNARE_PITCH && n.startBeat >= 4);
+    expect(nonFillBarSnares.map((n) => n.startBeat).sort((a, b) => a - b)).toEqual([5, 7]);
+  });
+
+  test("a section-final bar in sparse density also gets the fill instead of its usual sparse hits", () => {
+    const chords = [chord("C", 0)];
+    const sections = [{ label: "A", startBarIndex: 0, barCount: 1 }];
+
+    const notes = generateDrumArrangement(chords, { density: "sparse", sections });
+
+    expect(notes.filter((n) => n.pitch === SNARE_PITCH)).toHaveLength(4);
+    expect(notes.some((n) => n.pitch === CLOSED_HIHAT_PITCH && n.startBeat === 3)).toBe(false);
+  });
+
+  test("only the section's own final bar gets a fill - earlier bars in the same section stay normal", () => {
+    const chords = [chord("C", 0), chord("F", 4)];
+    const sections = [{ label: "A", startBarIndex: 0, barCount: 2 }];
+
+    const notes = generateDrumArrangement(chords, { sections });
+    const snares = notes.filter((n) => n.pitch === SNARE_PITCH).map((n) => n.startBeat);
+
+    expect(snares.filter((beat) => beat < 4).sort((a, b) => a - b)).toEqual([1, 3]);
+    expect(snares.filter((beat) => beat >= 4).sort((a, b) => a - b)).toEqual([5, 7, 7.25, 7.5, 7.75]);
+  });
 });
