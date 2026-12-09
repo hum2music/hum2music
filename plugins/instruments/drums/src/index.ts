@@ -8,7 +8,7 @@ export const drumsArranger: InstrumentArranger = {
   instrumentId: "drums",
   async arrange(context) {
     const density = context.style?.rhythm?.drumDensity ?? "normal";
-    return generateDrumArrangement(context.chords, { density });
+    return generateDrumArrangement(context.chords, { density, sections: context.sections });
   },
 };
 
