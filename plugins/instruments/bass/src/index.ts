@@ -9,7 +9,10 @@ export const bassArranger: InstrumentArranger = {
   id: "@hum2music/instrument-bass/arranger",
   instrumentId: "bass",
   async arrange(context) {
-    return generateBassArrangement(context.chords);
+    // Syncs to the drum track's actual kick onsets when it was arranged earlier in this
+    // compose() call (i.e. "drums" is listed before "bass" in the requested instruments).
+    // Otherwise falls back to generateBassArrangement's default beats-1-and-3 assumption.
+    return generateBassArrangement(context.chords, { drumNotes: context.otherTracks.get("drums") });
   },
 };
 

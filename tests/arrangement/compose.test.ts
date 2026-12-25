@@ -55,4 +55,24 @@ describe("composeTracks", () => {
     const plain = composeTracks({ melody: melody(), chords: chords(), bpm: 120 });
     expect(a).not.toEqual(plain);
   });
+
+  test("syncs the bass to the drums' actual kick pattern - a ballad's sparse one-kick-per-bar holds the root through beat 3", () => {
+    const popTracks = composeTracks({ melody: melody(), chords: chords(), style: "pop", bpm: 120 });
+    const balladTracks = composeTracks({ melody: melody(), chords: chords(), style: "ballad", bpm: 120 });
+
+    const popBass = popTracks.find((t) => t.instrument === "bass")!.notes.filter((n) => n.startBeat < 4);
+    const balladBass = balladTracks.find((t) => t.instrument === "bass")!.notes.filter((n) => n.startBeat < 4);
+
+    expect(popBass).toHaveLength(3); // beats 1, 3, and the beat-4 approach note
+    expect(balladBass).toHaveLength(2); // one held root note through beat 3, then the beat-4 approach note
+    expect(balladBass[0]).toMatchObject({ startBeat: 0, durationBeats: 3 });
+  });
+
+  test("still syncs the bass to the drum pattern even when only bass (not drums) is a requested output track", () => {
+    const tracks = composeTracks({ melody: melody(), chords: chords(), instruments: ["bass"], style: "ballad", bpm: 120 });
+    const bassBar0 = tracks.find((t) => t.instrument === "bass")!.notes.filter((n) => n.startBeat < 4);
+
+    expect(bassBar0).toHaveLength(2);
+    expect(bassBar0[0]).toMatchObject({ startBeat: 0, durationBeats: 3 });
+  });
 });
