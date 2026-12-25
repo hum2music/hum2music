@@ -259,4 +259,19 @@ describe("analyzeHarmony", () => {
     const second = analyzeHarmony(notes);
     expect(second).toEqual(first);
   });
+
+  test("honors songStructureCycleLengthBars instead of estimateSongStructure's fixed 4-bar default", () => {
+    // Two repeats of the same 4-bar C-F-G-C progression (8 bars total).
+    const pitches = [
+      60, 64, 67, 72, 65, 69, 72, 77, 67, 71, 74, 79, 60, 64, 67, 72, // bars 0-3: C F G C
+      60, 64, 67, 72, 65, 69, 72, 77, 67, 71, 74, 79, 60, 64, 67, 72, // bars 4-7: C F G C (repeat)
+    ];
+    const notes = quarterNotes(pitches, 120);
+
+    const defaultCycle = analyzeHarmony(notes);
+    expect(defaultCycle.songSections.map((s) => s.label)).toEqual(["A", "A"]); // two 4-bar cycles
+
+    const eightBarCycle = analyzeHarmony(notes, { songStructureCycleLengthBars: 8 });
+    expect(eightBarCycle.songSections).toEqual([{ label: "A", startBarIndex: 0, barCount: 8 }]); // one 8-bar cycle
+  });
 });

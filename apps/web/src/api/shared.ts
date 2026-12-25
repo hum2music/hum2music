@@ -26,6 +26,8 @@ export interface ExportRequestBody {
   style?: string;
   /** When true, humanize intensity varies by detected repeated section instead of staying flat. */
   songStructure?: boolean;
+  /** Overrides song-structure detection's fixed 4-bar cycle-length assumption (e.g. for 8-bar verses). */
+  songStructureCycleLengthBars?: number;
 }
 
 export interface ResolvedTrack {
@@ -73,7 +75,10 @@ export function resolveComposition(body: ExportRequestBody): { tracks: ResolvedT
     durationMs: note.durationMs,
     velocity: note.velocity,
   }));
-  const harmony = analyzeHarmony(timedNotes, { overrideBpm: body.bpm });
+  const harmony = analyzeHarmony(timedNotes, {
+    overrideBpm: body.bpm,
+    songStructureCycleLengthBars: body.songStructureCycleLengthBars,
+  });
   const bpm = harmony.selectedBpm;
 
   const composed = composeTracks({

@@ -37,6 +37,8 @@ Options:
       --instruments <list>    Comma-separated subset of piano,bass,drums,guitar (default: all)
       --style <id>            pop|ballad (default: pop)
       --song-structure        Vary humanize intensity by detected song section
+      --song-structure-cycle-bars <number>
+                              Override song-structure detection's 4-bar cycle-length assumption
       --humanize <0-1>        Apply rule-based timing/velocity humanization (default: none)
       --seed <number>         Seed for deterministic humanization (default: ${DEFAULT_SEED})
       --bpm <number>          Override tempo detection with a fixed BPM
@@ -57,6 +59,7 @@ export async function runGenerate(args: string[]): Promise<void> {
       bpm: { type: "string" },
       style: { type: "string" },
       "song-structure": { type: "boolean", default: false },
+      "song-structure-cycle-bars": { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
     allowPositionals: true,
@@ -92,7 +95,9 @@ export async function runGenerate(args: string[]): Promise<void> {
   }));
 
   const overrideBpm = values.bpm !== undefined ? Number(values.bpm) : undefined;
-  const { melody, chords, songSections, selectedBpm } = analyzeHarmony(timedNotes, { overrideBpm });
+  const songStructureCycleLengthBars =
+    values["song-structure-cycle-bars"] !== undefined ? Number(values["song-structure-cycle-bars"]) : undefined;
+  const { melody, chords, songSections, selectedBpm } = analyzeHarmony(timedNotes, { overrideBpm, songStructureCycleLengthBars });
 
   const seed = values.seed !== undefined ? Number(values.seed) : DEFAULT_SEED;
   const tracks = composeTracks({

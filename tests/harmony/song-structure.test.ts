@@ -28,4 +28,10 @@ describe("estimateSongStructure", () => {
   test("returns an empty list for no chords", () => {
     expect(estimateSongStructure([])).toEqual([]);
   });
+
+  test("rejects a non-positive cycle length instead of looping forever", () => {
+    const input = chords(["C", "F", "G", "C"]);
+    expect(() => estimateSongStructure(input, 0)).toThrow(RangeError);
+    expect(() => estimateSongStructure(input, -4)).toThrow(RangeError);
+  });
 });
