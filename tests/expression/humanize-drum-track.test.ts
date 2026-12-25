@@ -44,4 +44,16 @@ describe("humanizeDrumTrack", () => {
     const bar1 = humanizeDrumTrack(notes, { humanizeAmount: 1, seed: 42, barIndex: 1 });
     expect(bar1).not.toEqual(bar0);
   });
+
+  test("can add ghost notes around a snare hit at full humanize amount", () => {
+    const notes = [...drumHits(), { pitch: 38, startBeat: 1, durationBeats: 0.1, velocity: 80 }];
+
+    // The drums baseline's ghostNoteProbability is low (0.15 at humanizeAmount 1), so sweep a
+    // few seeds and confirm at least one produces an extra note - a flaky-looking but
+    // deterministic check, same approach as this suite's other seed-dependent assertions.
+    const gotGhostForSomeSeed = Array.from({ length: 20 }, (_, seed) => humanizeDrumTrack(notes, { humanizeAmount: 1, seed })).some(
+      (result) => result.length > notes.length,
+    );
+    expect(gotGhostForSomeSeed).toBe(true);
+  });
 });
