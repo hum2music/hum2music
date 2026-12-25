@@ -133,6 +133,34 @@ describe("quantizeToBeats", () => {
     const quantized = quantizeToBeats(notes, 120);
     quantized.forEach((note) => expect(note.durationBeats).toBeCloseTo(1 / 3, 9));
   });
+
+  test("doesn't let a couple of notes with a triplet-fitting duration outvote many clearly straight-felt notes", () => {
+    // Eight eighth-note-spaced notes: exact under the straight grid, and half their onsets plus
+    // every one of their durations land off the triplet grid - clear, repeated evidence for
+    // "straight". Two additional notes have a duration that happens to fall exactly on the
+    // triplet grid. The straight grid's narrower step bounds its own worst-case rounding error
+    // more tightly than the triplet grid's wider step bounds its, so measuring raw (not
+    // per-step-normalized) error structurally favors whichever candidate has the narrower step
+    // on close calls - normalizing each value's error to its own candidate's step size removes
+    // that bias and lets the straight-preferring majority decide correctly.
+    const msPerBeat = 60000 / 120;
+    const eighthNoteBeats = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5];
+    const shortNotes: TimedNote[] = eighthNoteBeats.map((beat) => ({
+      pitch: 60,
+      startMs: beat * msPerBeat,
+      durationMs: 0.5 * msPerBeat,
+      velocity: 90,
+    }));
+    const tripletDurationNotes: TimedNote[] = [4, 8].map((beat) => ({
+      pitch: 60,
+      startMs: beat * msPerBeat,
+      durationMs: (4 / 3) * msPerBeat, // exact on the triplet grid, off the straight grid
+      velocity: 90,
+    }));
+
+    const quantized = quantizeToBeats([...shortNotes, ...tripletDurationNotes], 120);
+    expect(quantized.slice(0, eighthNoteBeats.length).map((n) => n.startBeat)).toEqual(eighthNoteBeats); // stayed on the straight grid
+  });
 });
 
 describe("estimateKey", () => {
