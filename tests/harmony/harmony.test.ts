@@ -161,6 +161,52 @@ describe("quantizeToBeats", () => {
     const quantized = quantizeToBeats([...shortNotes, ...tripletDurationNotes], 120);
     expect(quantized.slice(0, eighthNoteBeats.length).map((n) => n.startBeat)).toEqual(eighthNoteBeats); // stayed on the straight grid
   });
+
+  test("caps a note's quantized duration so it never overlaps the next note's quantized onset", () => {
+    const msPerBeat = 60000 / 120;
+    // Each note's raw duration (0.4 beats) rounds up to a full straight-grid step (0.5 beats),
+    // which would run 0.15 beats past the next note's onset (also 0.35 beats away) if left
+    // uncapped - the raw notes themselves don't overlap.
+    const notes: TimedNote[] = [0, 0.35, 0.7].map((beat) => ({
+      pitch: 60,
+      startMs: beat * msPerBeat,
+      durationMs: 0.4 * msPerBeat,
+      velocity: 90,
+    }));
+
+    const quantized = quantizeToBeats(notes, 120);
+    for (let i = 0; i < quantized.length - 1; i++) {
+      expect(quantized[i].startBeat + quantized[i].durationBeats).toBeLessThanOrEqual(quantized[i + 1].startBeat);
+    }
+  });
+
+  test("still holds the full written duration on the last note, since there's no next onset to cap against", () => {
+    const notes = quarterNotes([60], 120);
+    const quantized = quantizeToBeats(notes, 120);
+    expect(quantized[0].durationBeats).toBe(1);
+  });
+
+  test("keeps a positive duration even when two distinct notes quantize to the same onset", () => {
+    const msPerBeat = 60000 / 120;
+    // Two closely-spaced, distinct raw onsets that both round to the same grid position.
+    const notes: TimedNote[] = [
+      { pitch: 60, startMs: 0, durationMs: 0.1 * msPerBeat, velocity: 90 },
+      { pitch: 62, startMs: 0.05 * msPerBeat, durationMs: msPerBeat, velocity: 90 },
+    ];
+
+    const quantized = quantizeToBeats(notes, 120);
+    expect(quantized[0].startBeat).toBe(quantized[1].startBeat); // both collided onto the same onset
+    expect(quantized[0].durationBeats).toBeGreaterThan(0); // not erased by the overlap cap
+  });
+
+  test("scores a negative-beat onset the same as its equivalent positive within-beat position", () => {
+    const msPerBeat = 60000 / 120;
+    // -0.1 beats and 0.9 beats are the same position within a beat (one beat earlier).
+    const negative = quantizeToBeats([{ pitch: 60, startMs: -0.1 * msPerBeat, durationMs: msPerBeat, velocity: 90 }], 120);
+    const positive = quantizeToBeats([{ pitch: 60, startMs: 0.9 * msPerBeat, durationMs: msPerBeat, velocity: 90 }], 120);
+
+    expect(negative[0].startBeat).toBeCloseTo(positive[0].startBeat - 1, 9);
+  });
 });
 
 describe("estimateKey", () => {
