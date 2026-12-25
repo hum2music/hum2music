@@ -43,7 +43,8 @@ export async function runAnalyze(args: string[]): Promise<void> {
   }
 
   const overrideBpm = values.bpm ? Number(values.bpm) : undefined;
-  const songStructureCycleLengthBars = values["song-structure-cycle-bars"] ? Number(values["song-structure-cycle-bars"]) : undefined;
+  const songStructureCycleLengthBars =
+    values["song-structure-cycle-bars"] !== undefined ? Number(values["song-structure-cycle-bars"]) : undefined;
 
   const buffer = await readFileAsArrayBuffer(inputPath);
   const { sampleRate, samples } = decodeWav(buffer);
