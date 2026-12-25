@@ -120,4 +120,48 @@ describe("generateDrumArrangement", () => {
     expect(hihats.filter((beat) => beat < 4)).toHaveLength(4);
     expect(hihats.filter((beat) => beat >= 4)).toHaveLength(8);
   });
+
+  test("a section repeated more than any other gets chorus-like density: eighth hi-hat and louder hits, even with a sparse melody", () => {
+    const chords = [chord("C", 0), chord("F", 4), chord("C", 8)];
+    const sections = [
+      { label: "A", startBarIndex: 0, barCount: 1 },
+      { label: "B", startBarIndex: 1, barCount: 1 },
+      { label: "B", startBarIndex: 2, barCount: 1 },
+    ];
+    const sparseMelody = [melodyNote(8)]; // bar 2 (the repeated "B" section): 1 onset, would normally be quarter
+
+    const notes = generateDrumArrangement(chords, { sections, melody: sparseMelody });
+
+    const chorusBarHihats = notes.filter((n) => n.pitch === CLOSED_HIHAT_PITCH && n.startBeat >= 8 && n.startBeat < 12);
+    expect(chorusBarHihats.length).toBeGreaterThan(4);
+
+    const normalKick = notes.find((n) => n.pitch === KICK_PITCH && n.startBeat === 0)!.velocity;
+    const chorusKick = notes.find((n) => n.pitch === KICK_PITCH && n.startBeat === 8)!.velocity;
+    expect(chorusKick).toBeGreaterThan(normalKick);
+  });
+
+  test("a first section that never repeats gets intro-like density: quarter hi-hat, one kick per bar, quieter hits", () => {
+    const chords = [chord("C", 0), chord("F", 4), chord("C", 8)];
+    const sections = [
+      { label: "A", startBarIndex: 0, barCount: 1 },
+      { label: "B", startBarIndex: 1, barCount: 1 },
+      { label: "B", startBarIndex: 2, barCount: 1 },
+    ];
+
+    const notes = generateDrumArrangement(chords, { sections });
+
+    const introBarHihats = notes.filter((n) => n.pitch === CLOSED_HIHAT_PITCH && n.startBeat >= 0 && n.startBeat < 4);
+    expect(introBarHihats).toHaveLength(3);
+    expect(notes.filter((n) => n.pitch === KICK_PITCH && n.startBeat >= 0 && n.startBeat < 4)).toHaveLength(1);
+
+    const normalKick = notes.find((n) => n.pitch === KICK_PITCH && n.startBeat === 4)!.velocity;
+    const introKick = notes.find((n) => n.pitch === KICK_PITCH && n.startBeat === 0)!.velocity;
+    expect(introKick).toBeLessThan(normalKick);
+  });
+
+  test("without sections, there is no chorus/intro role to apply (unaffected, as before)", () => {
+    const notes = generateDrumArrangement([chord("C", 0)]);
+    expect(notes.filter((n) => n.pitch === CLOSED_HIHAT_PITCH)).toHaveLength(8);
+    expect(notes.filter((n) => n.pitch === KICK_PITCH)).toHaveLength(2);
+  });
 });
