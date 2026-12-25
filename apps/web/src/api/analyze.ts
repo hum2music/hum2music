@@ -1,11 +1,4 @@
-import {
-  decodeWav,
-  detectPitchYin,
-  reduceNoise,
-  removePitchOutliers,
-  smoothPitchTrajectory,
-  transcribeMelody,
-} from "@hum2music/audio-analysis";
+import { computeCleanedPitchTrack, decodeWav, reduceNoise, transcribeFromPitchTrack } from "@hum2music/audio-analysis";
 import { analyzeHarmony, type TimedNote } from "@hum2music/harmony";
 
 export async function handleAnalyze(request: Request): Promise<Response> {
@@ -26,11 +19,8 @@ export async function handleAnalyze(request: Request): Promise<Response> {
 
   const denoisedSamples = reduceNoise(samples, sampleRate);
 
-  // Recomputes the pitch track for display (transcribeMelody runs the same
-  // YIN pass internally) — a known inefficiency, acceptable for a local,
-  // single-request preview endpoint. See tasks/STATUS.md.
-  const pitchCurve = smoothPitchTrajectory(removePitchOutliers(detectPitchYin(denoisedSamples, sampleRate)));
-  const notes = transcribeMelody(denoisedSamples, sampleRate);
+  const pitchCurve = computeCleanedPitchTrack(denoisedSamples, sampleRate);
+  const notes = transcribeFromPitchTrack(pitchCurve, denoisedSamples, sampleRate);
 
   if (notes.length === 0) {
     return jsonError(422, "No valid pitch could be detected in the input audio.");

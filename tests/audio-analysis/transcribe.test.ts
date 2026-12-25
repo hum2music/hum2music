@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { transcribeMelody } from "@hum2music/audio-analysis";
+import { computeCleanedPitchTrack, transcribeFromPitchTrack, transcribeMelody } from "@hum2music/audio-analysis";
 import { C_MAJOR_SCALE_HZ, C_MAJOR_SCALE_MIDI, generateScale, generateSilence, generateTone } from "../../fixtures/synth";
 
 function centsToHz(baseHz: number, cents: number): number {
@@ -18,6 +18,16 @@ function concat(parts: Float32Array[]): Float32Array {
 }
 
 describe("transcribeMelody", () => {
+  test("gives the same result as computeCleanedPitchTrack + transcribeFromPitchTrack split in two calls", () => {
+    const samples = generateScale(C_MAJOR_SCALE_HZ, 0.3, 0.08, 44100);
+
+    const direct = transcribeMelody(samples, 44100);
+    const pitchTrack = computeCleanedPitchTrack(samples, 44100);
+    const fromTrack = transcribeFromPitchTrack(pitchTrack, samples, 44100);
+
+    expect(fromTrack).toEqual(direct);
+  });
+
   test("segments a C major scale into 8 correctly pitched notes, in order", () => {
     const samples = generateScale(C_MAJOR_SCALE_HZ, 0.3, 0.08, 44100);
     const notes = transcribeMelody(samples, 44100);
