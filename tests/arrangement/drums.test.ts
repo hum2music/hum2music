@@ -197,4 +197,56 @@ describe("generateDrumArrangement", () => {
     expect(notes.filter((n) => n.pitch === CLOSED_HIHAT_PITCH)).toHaveLength(8);
     expect(notes.filter((n) => n.pitch === KICK_PITCH)).toHaveLength(2);
   });
+
+  test("at a density exactly between the eighth and quarter targets, syncopated (off-beat) melody accents break the tie toward eighth", () => {
+    // 4 onsets lands the density score exactly on the tie point between the two candidates
+    // (see HIHAT_REPETITION_VARIETY_PENALTY's comment in drums.ts for why that's a real tie).
+    // All four land on the "and" of a beat, so only the off-beat accent term can decide it.
+    const syncopatedMelody = [melodyNote(0.5), melodyNote(1.5), melodyNote(2.5), melodyNote(3.5)];
+    const onBeatMelody = [melodyNote(0), melodyNote(1), melodyNote(2), melodyNote(3)];
+
+    const syncopatedNotes = generateDrumArrangement([chord("C", 0)], { melody: syncopatedMelody });
+    const onBeatNotes = generateDrumArrangement([chord("C", 0)], { melody: onBeatMelody });
+
+    expect(syncopatedNotes.filter((n) => n.pitch === CLOSED_HIHAT_PITCH)).toHaveLength(8); // eighth: off-beat accents win the tie
+    expect(onBeatNotes.filter((n) => n.pitch === CLOSED_HIHAT_PITCH)).toHaveLength(4); // quarter: tie with no signal defaults to the sparser pattern
+  });
+
+  test("consecutive tied-density bars alternate hi-hat patterns instead of repeating the same one every time", () => {
+    // Every bar sits exactly at the tie point (4 onsets, on-beat - no syncopation signal), so
+    // only the repetition-variety penalty decides each bar's pattern after the first.
+    const onBeatMelodyPerBar = [melodyNote(0), melodyNote(1), melodyNote(2), melodyNote(3)];
+    const chords = [chord("C", 0), chord("F", 4)];
+    const melody = [...onBeatMelodyPerBar, ...onBeatMelodyPerBar.map((n) => ({ ...n, startBeat: n.startBeat + 4 }))];
+
+    const notes = generateDrumArrangement(chords, { melody });
+    const bar0Hihats = notes.filter((n) => n.pitch === CLOSED_HIHAT_PITCH && n.startBeat < 4);
+    const bar1Hihats = notes.filter((n) => n.pitch === CLOSED_HIHAT_PITCH && n.startBeat >= 4);
+
+    expect(bar0Hihats).toHaveLength(4); // first bar: no prior pattern, tie defaults to quarter
+    expect(bar1Hihats).toHaveLength(8); // second bar: same tie, but repeating "quarter" is now penalized -> eighth
+  });
+
+  test("a normal bar's repetition penalty compares against the chorus bar actually just played, not a stale normal-bar pattern", () => {
+    // Bar 0 ("A") is always intro-like (forced "quarter"). Bar 1-2 ("B", repeated) are
+    // chorus-like (forced "eighth"). Bar 3 ("C", never repeated) is a normal, tied-density bar -
+    // the immediately preceding pattern was "eighth" (bar 2's chorus), so the tie should resolve
+    // to "quarter" to avoid repeating it, even though no normal bar has run yet in this song.
+    const onBeatMelodyPerBar = [melodyNote(0), melodyNote(1), melodyNote(2), melodyNote(3)];
+    const chords = [chord("C", 0), chord("F", 4), chord("G", 8), chord("Am", 12)];
+    const sections = [
+      { label: "A", startBarIndex: 0, barCount: 1 },
+      { label: "B", startBarIndex: 1, barCount: 1 },
+      { label: "B", startBarIndex: 2, barCount: 1 },
+      { label: "C", startBarIndex: 3, barCount: 1 },
+    ];
+    const melody = onBeatMelodyPerBar.map((note) => ({ ...note, startBeat: note.startBeat + 12 }));
+
+    const notes = generateDrumArrangement(chords, { sections, melody });
+    const normalBarHihats = notes.filter((n) => n.pitch === CLOSED_HIHAT_PITCH && n.startBeat >= 12 && n.startBeat < 16);
+
+    // Bar 3 is also its section's only (and thus final) bar, so its last beat is a fill
+    // rather than a hi-hat hit - "quarter" here renders as 3 hits, not the usual 4.
+    expect(normalBarHihats).toHaveLength(3); // "quarter" - avoids repeating the chorus bar's "eighth"
+  });
 });
