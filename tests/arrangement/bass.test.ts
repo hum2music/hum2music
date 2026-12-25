@@ -69,4 +69,27 @@ describe("generateBassArrangement", () => {
     expect(sorted[0]).toMatchObject({ pitch: 36, startBeat: 0, durationBeats: 1.5 });
     expect(sorted[1]).toMatchObject({ pitch: 36, startBeat: 1.5, durationBeats: 1.5 });
   });
+
+  test("ignores a kick that lands in the beat-4 approach slot, instead of emitting an overlapping note there", () => {
+    const chords = [chord("C", 0), chord("F", 4)];
+    const drumNotes = [kick(0), kick(3)]; // a kick at beat 4, same slot as the chromatic approach note
+
+    const notes = generateBassArrangement(chords, { drumNotes });
+    const bar0 = notes.filter((n) => n.startBeat >= 0 && n.startBeat < 4).sort((a, b) => a.startBeat - b.startBeat);
+
+    expect(bar0).toHaveLength(2); // one held root note through beat 3, then the approach note - no overlap
+    expect(bar0[0]).toMatchObject({ pitch: 36, startBeat: 0, durationBeats: 3 });
+    expect(bar0[1].startBeat).toBe(3);
+  });
+
+  test("deduplicates a repeated kick onset instead of emitting a zero-duration note", () => {
+    const chords = [chord("C", 0)];
+    const drumNotes = [kick(0), kick(0), kick(2)];
+
+    const notes = generateBassArrangement(chords, { drumNotes });
+    const sorted = notes.sort((a, b) => a.startBeat - b.startBeat);
+
+    expect(sorted).toHaveLength(3);
+    expect(sorted.every((n) => n.durationBeats > 0)).toBe(true);
+  });
 });
