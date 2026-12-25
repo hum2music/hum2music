@@ -76,6 +76,18 @@ describe("selectPreferredTempo", () => {
   });
 });
 
+/** Three equal subdivisions per beat (eighth-note triplets), at the given BPM. */
+function tripletNotes(pitches: number[], bpm = 120): TimedNote[] {
+  const msPerBeat = 60000 / bpm;
+  const tripletMs = msPerBeat / 3;
+  return pitches.map((pitch, index) => ({
+    pitch,
+    startMs: index * tripletMs,
+    durationMs: tripletMs,
+    velocity: 90,
+  }));
+}
+
 describe("quantizeToBeats", () => {
   test("snaps notes already on the grid with zero timing offset", () => {
     const notes = quarterNotes([60, 62, 64, 65], 120);
@@ -86,6 +98,40 @@ describe("quantizeToBeats", () => {
     for (const note of quantized) {
       expect(note.expression?.timingOffsetMs).toBeCloseTo(0, 5);
     }
+  });
+
+  test("snaps a triplet-felt melody to the triplet grid instead of bending it onto straight sixteenth notes", () => {
+    // 6 onsets across 2 beats, each a third of a beat apart - squarely on the triplet grid
+    // (1/3 beat) and off the straight sixteenth-note grid (1/4 beat).
+    const notes = tripletNotes([60, 62, 64, 65, 67, 69], 120);
+    const quantized = quantizeToBeats(notes, 120);
+
+    const expectedBeats = [0, 1 / 3, 2 / 3, 1, 4 / 3, 5 / 3];
+    quantized.forEach((note, i) => expect(note.startBeat).toBeCloseTo(expectedBeats[i], 9));
+    for (const note of quantized) {
+      expect(note.expression?.timingOffsetMs).toBeCloseTo(0, 5);
+    }
+  });
+
+  test("keeps a straight-felt melody on the sixteenth-note grid even when some onsets are off-grid, as long as straight fits better overall", () => {
+    const notes = quarterNotes([60, 62, 64, 65, 67, 69, 71, 72], 120); // a full bar+, all on straight beats
+    const quantized = quantizeToBeats(notes, 120);
+    expect(quantized.map((n) => n.startBeat)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  test("picks the triplet grid from note lengths alone, when onsets land on the beat but durations don't fit a sixteenth-note value", () => {
+    // Every onset is on a whole beat (so onset error is 0 either way), but each note's duration
+    // is a full beat divided into 3 (a triplet-length note), which only the triplet grid fits.
+    const msPerBeat = 60000 / 120;
+    const notes: TimedNote[] = [60, 62, 64].map((pitch, index) => ({
+      pitch,
+      startMs: index * msPerBeat,
+      durationMs: msPerBeat / 3,
+      velocity: 90,
+    }));
+
+    const quantized = quantizeToBeats(notes, 120);
+    quantized.forEach((note) => expect(note.durationBeats).toBeCloseTo(1 / 3, 9));
   });
 });
 
