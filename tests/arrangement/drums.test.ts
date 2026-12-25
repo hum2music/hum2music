@@ -1,9 +1,13 @@
-import type { ChordEvent } from "@hum2music/core";
+import type { ChordEvent, NoteEvent } from "@hum2music/core";
 import { describe, expect, test } from "bun:test";
 import { CLOSED_HIHAT_PITCH, generateDrumArrangement, KICK_PITCH, SNARE_PITCH } from "@hum2music/arrangement";
 
 function chord(symbol: string, startBeat: number): ChordEvent {
   return { symbol, startBeat, durationBeats: 4, confidence: 1 };
+}
+
+function melodyNote(startBeat: number): NoteEvent {
+  return { pitch: 60, startBeat, durationBeats: 1, velocity: 90 };
 }
 
 describe("generateDrumArrangement", () => {
@@ -84,5 +88,36 @@ describe("generateDrumArrangement", () => {
 
     expect(snares.filter((beat) => beat < 4).sort((a, b) => a - b)).toEqual([1, 3]);
     expect(snares.filter((beat) => beat >= 4).sort((a, b) => a - b)).toEqual([5, 7, 7.25, 7.5, 7.75]);
+  });
+
+  test("drops the hi-hat to quarter notes for a bar where the melody moves sparsely", () => {
+    const sparseMelody = [melodyNote(0), melodyNote(2)]; // 2 onsets in the bar, at/below the threshold
+    const notes = generateDrumArrangement([chord("C", 0)], { melody: sparseMelody });
+
+    const hihats = notes.filter((n) => n.pitch === CLOSED_HIHAT_PITCH).map((n) => n.startBeat);
+    expect(hihats.sort((a, b) => a - b)).toEqual([0, 1, 2, 3]);
+  });
+
+  test("keeps the hi-hat at eighth notes for a bar where the melody moves densely", () => {
+    const denseMelody = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map(melodyNote); // 8 onsets, well above the threshold
+    const notes = generateDrumArrangement([chord("C", 0)], { melody: denseMelody });
+
+    const hihats = notes.filter((n) => n.pitch === CLOSED_HIHAT_PITCH).map((n) => n.startBeat);
+    expect(hihats.sort((a, b) => a - b)).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]);
+  });
+
+  test("without a melody, keeps the original always-eighth-note hi-hat (backward compatible)", () => {
+    const notes = generateDrumArrangement([chord("C", 0)]);
+    expect(notes.filter((n) => n.pitch === CLOSED_HIHAT_PITCH)).toHaveLength(8);
+  });
+
+  test("melody density is judged per bar, independently - a sparse bar next to a dense one each get their own hi-hat", () => {
+    const sparseMelody = [melodyNote(0)]; // bar 0: 1 onset -> quarter
+    const denseMelody = [4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5].map(melodyNote); // bar 1: 8 onsets -> eighth
+    const notes = generateDrumArrangement([chord("C", 0), chord("F", 4)], { melody: [...sparseMelody, ...denseMelody] });
+
+    const hihats = notes.filter((n) => n.pitch === CLOSED_HIHAT_PITCH).map((n) => n.startBeat);
+    expect(hihats.filter((beat) => beat < 4)).toHaveLength(4);
+    expect(hihats.filter((beat) => beat >= 4)).toHaveLength(8);
   });
 });
