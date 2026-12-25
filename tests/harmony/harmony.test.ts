@@ -207,6 +207,19 @@ describe("quantizeToBeats", () => {
 
     expect(negative[0].startBeat).toBeCloseTo(positive[0].startBeat - 1, 9);
   });
+
+  test("doesn't shorten a note that was genuinely sustained past the next note's onset in the raw input", () => {
+    const msPerBeat = 60000 / 120;
+    // The first note's raw duration (2 beats) already extends past the second note's raw onset
+    // (1 beat) - a deliberately overlapping/sustained pair, not an artifact of rounding up.
+    const notes: TimedNote[] = [
+      { pitch: 60, startMs: 0, durationMs: 2 * msPerBeat, velocity: 90 },
+      { pitch: 64, startMs: 1 * msPerBeat, durationMs: 1 * msPerBeat, velocity: 90 },
+    ];
+
+    const quantized = quantizeToBeats(notes, 120);
+    expect(quantized[0].durationBeats).toBe(2); // kept its full length, not capped to 1
+  });
 });
 
 describe("estimateKey", () => {
