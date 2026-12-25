@@ -44,4 +44,23 @@ describe("applySectionalHumanization", () => {
     const result = applySectionalHumanization(notes, sections, { baseAmount: 0.6, seed: 5, bpm: 120, instrument: "melody" });
     expect(result).toHaveLength(notes.length);
   });
+
+  test("routes drums through the drum-specific humanization instead of humanizeMelody's generic pipeline", () => {
+    const notes = melody();
+    const result = applySectionalHumanization(notes, sections, { baseAmount: 1, seed: 5, bpm: 120, instrument: "drums" });
+
+    expect(result).toHaveLength(notes.length);
+    // humanizeMelody's applyDynamicArc would shift the first/last note's velocity by 0 (sin(0)=sin(pi)=0) but
+    // bend everything in between into a swell; the drum path has no such arc, so there's no reason every note's
+    // velocity moves in the same smooth up-then-down shape bar-by-bar. This is a smoke check that *some*
+    // drum-specific jitter is actually applied, not a check of the exact (seeded, unvalidated) numbers.
+    expect(result.some((n, i) => n.velocity !== notes[i].velocity)).toBe(true);
+  });
+
+  test("is deterministic for drums with the same seed", () => {
+    const notes = melody();
+    const a = applySectionalHumanization(notes, sections, { baseAmount: 0.6, seed: 9, bpm: 120, instrument: "drums" });
+    const b = applySectionalHumanization(notes, sections, { baseAmount: 0.6, seed: 9, bpm: 120, instrument: "drums" });
+    expect(b).toEqual(a);
+  });
 });
