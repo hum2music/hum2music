@@ -11,6 +11,8 @@ Options:
       --chords        Also print the estimated chord progression and song structure
       --json          Print the full analysis as JSON instead of a human-readable summary
       --bpm <number>  Override tempo detection with a fixed BPM
+      --song-structure-cycle-bars <number>
+                      Override song-structure detection's 4-bar cycle-length assumption
   -h, --help          Show this help message
 
 Example:
@@ -23,6 +25,7 @@ export async function runAnalyze(args: string[]): Promise<void> {
       chords: { type: "boolean", default: false },
       json: { type: "boolean", default: false },
       bpm: { type: "string" },
+      "song-structure-cycle-bars": { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
     allowPositionals: true,
@@ -40,6 +43,8 @@ export async function runAnalyze(args: string[]): Promise<void> {
   }
 
   const overrideBpm = values.bpm ? Number(values.bpm) : undefined;
+  const songStructureCycleLengthBars =
+    values["song-structure-cycle-bars"] !== undefined ? Number(values["song-structure-cycle-bars"]) : undefined;
 
   const buffer = await readFileAsArrayBuffer(inputPath);
   const { sampleRate, samples } = decodeWav(buffer);
@@ -58,7 +63,7 @@ export async function runAnalyze(args: string[]): Promise<void> {
     velocity: note.velocity,
   }));
 
-  const analysis = analyzeHarmony(timedNotes, overrideBpm);
+  const analysis = analyzeHarmony(timedNotes, { overrideBpm, songStructureCycleLengthBars });
 
   if (values.json) {
     console.log(

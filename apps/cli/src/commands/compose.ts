@@ -61,6 +61,8 @@ Options:
       --soundfont <file>    .sf2 file to use with --renderer soundfont
       --seed <number>       Seed for deterministic humanization (default: ${DEFAULT_SEED})
       --bpm <number>        Override tempo detection with a fixed BPM
+      --song-structure-cycle-bars <number>
+                            Override song-structure detection's 4-bar cycle-length assumption
   -h, --help                Show this help message
 
 Examples:
@@ -82,6 +84,7 @@ export async function runCompose(args: string[]): Promise<void> {
       humanize: { type: "string" },
       renderer: { type: "string" },
       soundfont: { type: "string" },
+      "song-structure-cycle-bars": { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
     allowPositionals: true,
@@ -147,7 +150,13 @@ export async function runCompose(args: string[]): Promise<void> {
   }));
 
   const overrideBpm = values.bpm !== undefined ? Number(values.bpm) : undefined;
-  const harmony = analyzeHarmony(timedNotes, { overrideBpm, progressionWeights: style?.harmony?.progressionWeights });
+  const songStructureCycleLengthBars =
+    values["song-structure-cycle-bars"] !== undefined ? Number(values["song-structure-cycle-bars"]) : undefined;
+  const harmony = analyzeHarmony(timedNotes, {
+    overrideBpm,
+    progressionWeights: style?.harmony?.progressionWeights,
+    songStructureCycleLengthBars,
+  });
 
   const seed = values.seed !== undefined ? Number(values.seed) : DEFAULT_SEED;
 
